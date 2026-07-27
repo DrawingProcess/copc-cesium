@@ -1,0 +1,51 @@
+{
+  "name": "copc-cesium",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "COPC Point Cloud Provider for CesiumJS - Stream Cloud Optimized Point Cloud files directly into CesiumJS without pre-tiling",
+  "main": "dist/index.cjs",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "API.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rollup -c",
+    "dev": "vite",
+    "test": "jest"
+  },
+  "keywords": [
+    "copc",
+    "cesium",
+    "point-cloud",
+    "3d-tiles",
+    "gis",
+    "webgl"
+  ],
+  "author": "Seongjun Choi",
+  "license": "MIT",
+  "peerDependencies": {
+    "cesium": "^1.115.0"
+  },
+  "dependencies": {
+    "copc": "^0.0.8",
+    "laz-perf": "^0.0.7",
+    "proj4": "^2.9.2"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.7",
+    "@types/node": "^20.11.0",
+    "@rollup/plugin-commonjs": "^25.0.7",
+    "@rollup/plugin-node-resolve": "^15.2.3",
+    "@rollup/plugin-typescript": "^11.1.6",
+    "rollup": "^4.9.6",
+    "tslib": "^2.6.2",
+    "ts-jest": "^29.1.1",
+    "typescript": "^5.3.3",
+    "vite": "^5.0.12",
+    "jest": "^29.7.0"
+  }
+}

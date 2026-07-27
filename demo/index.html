@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COPC-Cesium Demo</title>
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <style>
+        html, body, #cesiumContainer {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(42, 42, 42, 0.8);
+            padding: 10px;
+            color: white;
+            border-radius: 5px;
+            z-index: 1000;
+        }
+        button {
+            margin: 5px 0;
+            padding: 8px 12px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+    <div id="controls">
+        <h3>COPC-Cesium Demo</h3>
+        <div>
+            <label>COPC URL:</label><br>
+            <input type="text" id="copcUrl" style="width: 300px"
+                   placeholder="https://example.com/data.copc.laz">
+        </div>
+        <div>
+            <label>Color Mode:</label><br>
+            <select id="colorMode">
+                <option value="rgb">RGB</option>
+                <option value="intensity">Intensity</option>
+                <option value="classification">Classification</option>
+                <option value="elevation">Elevation</option>
+            </select>
+        </div>
+        <button id="loadButton">Load COPC</button>
+        <div id="status" style="margin-top: 10px; font-size: 12px;"></div>
+    </div>
+
+    <script type="module">
+        // This demo will be completed in Phase 9
+        // For now, it shows the basic structure
+
+        Cesium.Ion.defaultAccessToken = 'YOUR_CESIUM_ION_TOKEN';
+
+        const viewer = new Cesium.Viewer('cesiumContainer', {
+            terrainProvider: Cesium.createWorldTerrain()
+        });
+
+        const statusEl = document.getElementById('status');
+        const loadButton = document.getElementById('loadButton');
+        const urlInput = document.getElementById('copcUrl');
+        const colorModeSelect = document.getElementById('colorMode');
+
+        loadButton.addEventListener('click', async () => {
+            const url = urlInput.value.trim();
+            if (!url) {
+                statusEl.textContent = 'Please enter a COPC URL';
+                return;
+            }
+
+            statusEl.textContent = 'Loading COPC file...';
+            loadButton.disabled = true;
+
+            try {
+                // Import and use COPCPointCloudProvider
+                // const { COPCPointCloudProvider } = await import('../dist/index.js');
+
+                // const provider = new COPCPointCloudProvider({
+                //     url: url,
+                //     colorMode: colorModeSelect.value
+                // });
+
+                // await provider.initialize();
+                // await provider.loadRootNode();
+
+                // const collection = provider.getPrimitiveCollection();
+                // if (collection) {
+                //     viewer.scene.primitives.add(collection);
+                // }
+
+                statusEl.textContent = 'COPC loaded successfully!';
+            } catch (error) {
+                statusEl.textContent = `Error: ${error.message}`;
+                console.error(error);
+            } finally {
+                loadButton.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>COPC + 3D Tiles in one CesiumJS Scene</title>
+
+  <!-- Cesium CSS -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Cesium's built-in FPS counter (scene.debugShowFramesPerSecond)
+       defaults to top:50px/right:10px, which sits under #controls. */
+    .cesium-performanceDisplay-defaultContainer {
+      top: 10px !important;
+      right: auto !important;
+      left: 10px !important;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 15px;
+      border-radius: 5px;
+      color: white;
+      font-family: Arial, sans-serif;
+      z-index: 1000;
+      max-width: 320px;
+    }
+
+    #controls h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      border-bottom: 1px solid #666;
+      padding-bottom: 5px;
+    }
+
+    #controls p {
+      font-size: 12px;
+      line-height: 1.5;
+      color: #ccc;
+      margin: 8px 0;
+    }
+
+    #controls button {
+      display: block;
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px;
+      border-radius: 3px;
+      border: 1px solid #666;
+      background: #3a3a3a;
+      color: white;
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    #controls button:hover {
+      background: #4fc3f7;
+      color: #1e1e1e;
+    }
+
+    #controls .layer-status {
+      margin-top: 10px;
+      font-size: 11px;
+      font-family: monospace;
+    }
+
+    #controls .layer-status div {
+      margin: 3px 0;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+
+    .dot.on { background: #4caf50; }
+    .dot.off { background: #666; }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(42, 42, 42, 0.95);
+      padding: 30px 50px;
+      border-radius: 10px;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      z-index: 2000;
+    }
+
+    #loading.hidden {
+      display: none;
+    }
+
+    .spinner {
+      border: 4px solid #555;
+      border-top: 4px solid #4fc3f7;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div id="loading">
+    <h2>Loading COPC + 3D Tiles Demo</h2>
+    <div class="spinner"></div>
+    <p id="loadingStatus">Initializing...</p>
+  </div>
+
+  <div id="controls">
+    <h3>COPC + 3D Tiles</h3>
+    <p>
+      Both layers are added to <code>viewer.scene.primitives</code> at the
+      same time - a <code>COPCPointCloudProvider</code> next to a native
+      Cesium <code>Cesium3DTileset</code>, exactly like any other Cesium
+      data source (Imagery, Terrain, Models, 3D Tiles). Loading 3D Tiles
+      itself needs no help from this library - Cesium already does that -
+      this demo just shows the two coexisting in one scene.
+    </p>
+
+    <button id="flyToPointCloud">Fly to SoFi Stadium (COPC)</button>
+    <button id="flyTo3DTiles">Fly to sample 3D Tiles (Philadelphia)</button>
+
+    <div class="layer-status">
+      <div><span class="dot off" id="dotCopc"></span>COPC point cloud: <span id="statusCopc">loading...</span></div>
+      <div><span class="dot off" id="dot3dtiles"></span>3D Tiles: <span id="status3dtiles">loading...</span></div>
+    </div>
+
+    <p style="margin-top: 12px;">
+      The 3D Tiles layer is Cesium's own public, tokenless sample tileset
+      (a handful of synthetic buildings near Philadelphia) - it does not
+      need a Cesium Ion account. Swap in
+      <code>Cesium3DTileset.fromIonAssetId(assetId)</code> or Google
+      Photorealistic 3D Tiles for a real city if you have a token; nothing
+      about how the COPC layer coexists with it changes.
+    </p>
+  </div>
+
+  <!-- Cesium JS -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+
+  <!-- COPC-Cesium Library -->
+  <script type="module">
+    import { COPCPointCloudProvider } from '../dist/index.esm.js';
+
+    // Same public COPC test file used by demo/sofi.html.
+    const COPC_DATA_URL = 'https://hobu-lidar.s3.amazonaws.com/sofi.copc.laz';
+
+    // Cesium's own public sample tileset, shipped alongside the CDN build
+    // this page already loads Cesium.js from - no Cesium Ion account or
+    // access token required (verified: 200 + Access-Control-Allow-Origin: *
+    // on a cross-origin GET). Real-world georeferenced (near Philadelphia,
+    // PA), just a small synthetic set of buildings rather than an actual
+    // city scan.
+    const TILESET_URL =
+      'https://cesium.com/downloads/cesiumjs/releases/1.115/Apps/SampleData/Cesium3DTiles/Tilesets/Tileset/tileset.json';
+
+    const WORKER_URL = new URL('../src/workers/laz-decoder.worker.ts', import.meta.url);
+
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      terrain: Cesium.Terrain.fromWorldTerrain(),
+      // The point-cloud Geometry only computes a 3D boundingSphere, so
+      // scene3DOnly avoids the 2D/Columbus View code path that would
+      // otherwise crash reading geometry.boundingSphereCV.
+      scene3DOnly: true,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: true,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      animation: false,
+      timeline: false,
+      fullscreenButton: false,
+      infoBox: false,
+      selectionIndicator: false
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = true;
+    viewer.scene.debugShowFramesPerSecond = true;
+
+    let copcProvider = null;
+    let tileset = null;
+
+    function setStatus(id, dotId, text, on) {
+      document.getElementById(id).textContent = text;
+      document.getElementById(dotId).className = `dot ${on ? 'on' : 'off'}`;
+    }
+
+    function updateLoadingBanner(text) {
+      document.getElementById('loadingStatus').textContent = text;
+    }
+
+    async function loadPointCloud() {
+      try {
+        updateLoadingBanner('Loading COPC point cloud (SoFi Stadium)...');
+
+        copcProvider = new COPCPointCloudProvider({
+          url: COPC_DATA_URL,
+          colorMode: 'classification',
+          pointSize: 2,
+          maximumMemoryUsage: 512,
+          maximumScreenSpaceError: 16,
+          workerUrl: WORKER_URL
+        });
+
+        await copcProvider.initialize();
+        await copcProvider.loadRootNode();
+
+        const primitive = copcProvider.getPrimitive();
+        if (primitive) {
+          viewer.scene.primitives.add(primitive);
+        }
+
+        setStatus('statusCopc', 'dotCopc', 'ready', true);
+      } catch (error) {
+        console.error('Failed to load COPC point cloud:', error);
+        setStatus('statusCopc', 'dotCopc', `failed: ${error.message}`, false);
+      }
+    }
+
+    async function load3DTiles() {
+      try {
+        updateLoadingBanner('Loading 3D Tiles sample...');
+
+        // Cesium3DTileset is entirely native CesiumJS - this library has
+        // no involvement in loading it. The point is simply that it lives
+        // in the same viewer.scene.primitives collection as the COPC layer.
+        tileset = await Cesium.Cesium3DTileset.fromUrl(TILESET_URL);
+        viewer.scene.primitives.add(tileset);
+
+        setStatus('status3dtiles', 'dot3dtiles', 'ready', true);
+      } catch (error) {
+        console.error('Failed to load 3D Tiles sample:', error);
+        setStatus('status3dtiles', 'dot3dtiles', `failed: ${error.message}`, false);
+      }
+    }
+
+    async function main() {
+      // Both layers load and get added to the scene concurrently and
+      // independently - neither one waits on or interferes with the other.
+      await Promise.all([loadPointCloud(), load3DTiles()]);
+
+      updateLoadingBanner('Flying to COPC point cloud...');
+      flyToPointCloud();
+
+      setTimeout(() => {
+        document.getElementById('loading').classList.add('hidden');
+      }, 800);
+    }
+
+    function flyToPointCloud() {
+      const boundingSphere = copcProvider?.getBoundingSphere();
+      if (boundingSphere) {
+        viewer.camera.flyToBoundingSphere(boundingSphere, {
+          offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), boundingSphere.radius * 3),
+          duration: 2.0
+        });
+      }
+    }
+
+    function flyTo3DTiles() {
+      if (tileset) {
+        viewer.flyTo(tileset, {
+          duration: 2.0
+        });
+      }
+    }
+
+    document.getElementById('flyToPointCloud').addEventListener('click', flyToPointCloud);
+    document.getElementById('flyTo3DTiles').addEventListener('click', flyTo3DTiles);
+
+    // Drive camera-based LOD/frustum culling for the COPC layer every
+    // frame. The 3D Tiles layer needs no equivalent call - Cesium updates
+    // Cesium3DTileset internally as part of its own render loop.
+    viewer.scene.postRender.addEventListener(() => {
+      if (copcProvider) {
+        copcProvider.update(viewer.scene.frameState);
+      }
+    });
+
+    main();
+  </script>
+</body>
+</html>

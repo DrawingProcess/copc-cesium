@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autzen Stadium COPC Visualization</title>
+
+  <!-- Cesium CSS -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Cesium's built-in FPS counter (scene.debugShowFramesPerSecond)
+       defaults to top:50px/right:10px, which sits under #controls. */
+    .cesium-performanceDisplay-defaultContainer {
+      top: 10px !important;
+      right: auto !important;
+      left: 10px !important;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 15px;
+      border-radius: 5px;
+      color: white;
+      font-family: Arial, sans-serif;
+      z-index: 1000;
+      max-width: 300px;
+    }
+
+    #controls h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      border-bottom: 1px solid #666;
+      padding-bottom: 5px;
+    }
+
+    #controls label {
+      display: block;
+      margin: 10px 0 5px 0;
+      font-size: 12px;
+    }
+
+    #controls select,
+    #controls input[type="range"] {
+      width: 100%;
+      padding: 5px;
+      border-radius: 3px;
+      border: 1px solid #666;
+      background: #555;
+      color: white;
+    }
+
+    #controls input[type="range"] {
+      margin-top: 5px;
+    }
+
+    #controls .value-display {
+      display: inline-block;
+      margin-left: 10px;
+      font-weight: bold;
+      color: #4fc3f7;
+    }
+
+    #info {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 10px 15px;
+      border-radius: 5px;
+      color: white;
+      font-family: monospace;
+      font-size: 11px;
+      z-index: 1000;
+    }
+
+    #legend {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 10px;
+      border-radius: 5px;
+      color: white;
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      z-index: 1000;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    #legend h4 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 4px 0;
+    }
+
+    .legend-color {
+      width: 20px;
+      height: 12px;
+      margin-right: 8px;
+      border: 1px solid #666;
+    }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(42, 42, 42, 0.95);
+      padding: 30px 50px;
+      border-radius: 10px;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      z-index: 2000;
+    }
+
+    #loading.hidden {
+      display: none;
+    }
+
+    .spinner {
+      border: 4px solid #555;
+      border-top: 4px solid #4fc3f7;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div id="loading">
+    <h2>Loading Autzen Stadium Point Cloud</h2>
+    <div class="spinner"></div>
+    <p id="loadingStatus">Initializing COPC data...</p>
+    <p id="loadingProgress" style="font-size: 12px; color: #aaa;"></p>
+  </div>
+
+  <div id="controls">
+    <h3>Point Cloud Controls</h3>
+
+    <label>
+      Color Mode:
+      <select id="colorMode">
+        <option value="classification" selected>Classification</option>
+        <option value="rgb">RGB</option>
+        <option value="intensity">Intensity</option>
+        <option value="elevation">Elevation</option>
+      </select>
+    </label>
+
+    <label>
+      Point Size: <span class="value-display" id="pointSizeValue">2</span>
+      <input type="range" id="pointSize" min="1" max="10" value="2" step="0.5">
+    </label>
+
+    <label>
+      Max Screen Space Error: <span class="value-display" id="sseValue">16</span>
+      <input type="range" id="sse" min="4" max="64" value="16" step="4">
+    </label>
+  </div>
+
+  <div id="info">
+    <div>File: autzen-classified.copc.laz</div>
+    <div>Total Points: <span id="totalPoints">Loading...</span></div>
+    <div>Visible Points: <span id="visiblePoints">0</span></div>
+    <div>Loaded Nodes: <span id="loadedNodes">0</span></div>
+  </div>
+
+  <div id="legend">
+    <h4>Classification Legend</h4>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(165, 42, 42)"></div>
+      <span>Ground (2)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(34, 139, 34)"></div>
+      <span>Vegetation (5)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(255, 140, 0)"></div>
+      <span>Building (6)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(65, 105, 225)"></div>
+      <span>Water (9)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(128, 128, 128)"></div>
+      <span>Transmission Tower (15)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(210, 180, 140)"></div>
+      <span>Bridge Deck (17)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(192, 192, 192)"></div>
+      <span>Overhead Structure (19)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(255, 215, 0)"></div>
+      <span>Wire (64)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(220, 20, 60)"></div>
+      <span>Car (65)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(255, 69, 0)"></div>
+      <span>Truck (66)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(0, 191, 255)"></div>
+      <span>Boat (67)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(139, 69, 19)"></div>
+      <span>Barrier (68)</span>
+    </div>
+  </div>
+
+  <!-- Cesium JS -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+
+  <!-- COPC-Cesium Library -->
+  <script type="module">
+    import { COPCPointCloudProvider } from '../dist/index.esm.js';
+
+    // The canonical Autzen Stadium COPC test file used across the copc.io
+    // ecosystem (PDAL, copc.js), publicly hosted with CORS + Range support.
+    // Byte-identical (81,123,042 bytes, verified via HEAD) to the copy at
+    // https://github.com/PDAL/data/blob/main/autzen/autzen-classified.copc.laz
+    // - it's the same file, not a lower-detail mirror.
+    //
+    // Its octree is only 2 levels deep (root + 4 children, 5 nodes total):
+    // zooming in past that shows the same 4 nodes at higher screen-space
+    // error, not further subdivision. That's how this particular file was
+    // tiled (large per-node point budget), not a limitation of this
+    // library's LOD/culling - the SoFi Stadium demo's ~364M-point file
+    // (demo/sofi.html) has the same 2-level shape for the same reason. Any
+    // COPC file with a deeper octree (denser tiling, e.g. built with a
+    // smaller PDAL writers.copc leaf point-count target) will refine
+    // through additional levels the same way.
+    const COPC_DATA_URL = 'https://s3.amazonaws.com/hobu-lidar/autzen-classified.copc.laz';
+
+    // Vite's blessed `new Worker(new URL(...))` pattern - it statically
+    // detects and bundles this even though the file lives outside the
+    // dev-server root (../src, sibling to demo/).
+    const WORKER_URL = new URL('../src/workers/laz-decoder.worker.ts', import.meta.url);
+
+    // Initialize Cesium viewer
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      terrain: Cesium.Terrain.fromWorldTerrain(),
+      // Our custom point-cloud Geometry only computes a 3D boundingSphere
+      // (not the Columbus View / 2D projection Cesium normally derives via
+      // its geometry pipeline), so scene3DOnly avoids the 2D/CV code path
+      // that would otherwise crash reading geometry.boundingSphereCV.
+      scene3DOnly: true,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: true,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      animation: false,
+      timeline: false,
+      fullscreenButton: false,
+      infoBox: false,
+      selectionIndicator: false
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = true;
+    viewer.scene.debugShowFramesPerSecond = true;
+
+    let copcProvider = null;
+    let primitive = null;
+
+    // Initialize COPC provider
+    async function loadPointCloud() {
+      const startTime = performance.now();
+
+      function updateStatus(status, progress = '') {
+        document.getElementById('loadingStatus').textContent = status;
+        document.getElementById('loadingProgress').textContent = progress;
+        console.log(`[${((performance.now() - startTime) / 1000).toFixed(2)}s] ${status}`, progress);
+      }
+
+      try {
+        updateStatus('Creating COPC provider...');
+
+        // Create COPC provider for autzen data
+        copcProvider = new COPCPointCloudProvider({
+          url: COPC_DATA_URL,
+          colorMode: 'classification',
+          pointSize: 2,
+          maximumMemoryUsage: 512,
+          maximumScreenSpaceError: 16,
+          workerUrl: WORKER_URL
+        });
+
+        updateStatus('Initializing COPC (reading header)...');
+
+        // Initialize and load root node
+        await copcProvider.initialize();
+
+        updateStatus('COPC initialized, reading metadata...');
+
+        // Update info panel with metadata
+        const metadata = copcProvider.loader.getMetadata();
+        const bounds = metadata.bounds;
+        document.getElementById('totalPoints').textContent =
+          `~10.6M (${copcProvider.loader.getRootNode().pointCount} root)`;
+
+        updateStatus('Loading root node point data...', `This may take 10-30 seconds for 78MB file`);
+
+        await copcProvider.loadRootNode();
+
+        updateStatus('Creating GPU primitives...');
+
+        // Get primitive and add to scene
+        primitive = copcProvider.getPrimitive();
+        if (primitive) {
+          viewer.scene.primitives.add(primitive);
+        }
+
+        updateStatus('Setting up camera...');
+
+        // Camera setup - fly to Autzen Stadium
+        // Autzen Stadium coordinates (approximate center of point cloud)
+        // NAD83 HARN Lambert Conformal Conic → WGS84
+        // Roughly: 44.0582°N, 123.0682°W, elevation ~140m
+        viewer.camera.flyTo({
+          destination: Cesium.Cartesian3.fromDegrees(-123.0682, 44.0582, 500),
+          orientation: {
+            heading: Cesium.Math.toRadians(0),
+            pitch: Cesium.Math.toRadians(-45),
+            roll: 0.0
+          },
+          duration: 2.0
+        });
+
+        const totalTime = ((performance.now() - startTime) / 1000).toFixed(2);
+        updateStatus(`✓ Loaded successfully in ${totalTime}s!`);
+
+        // Hide loading screen after a brief delay
+        setTimeout(() => {
+          document.getElementById('loading').classList.add('hidden');
+        }, 1500);
+
+        console.log(`Point cloud loaded successfully in ${totalTime}s`);
+        console.log('Metadata:', metadata);
+
+      } catch (error) {
+        console.error('Error loading point cloud:', error);
+        document.getElementById('loading').innerHTML =
+          `<h2>Error Loading Point Cloud</h2><p>${error.message}</p>`;
+      }
+    }
+
+    // Control handlers
+    document.getElementById('colorMode').addEventListener('change', async (e) => {
+      if (!copcProvider) return;
+
+      // Recreate provider with new color mode
+      const newMode = e.target.value;
+
+      // Remove old primitive collection from the scene (this destroys the
+      // collection wrapper), then release its per-node Primitives/GPU
+      // buffers via the provider's own cleanup.
+      const oldProvider = copcProvider;
+      if (primitive) {
+        viewer.scene.primitives.remove(primitive);
+      }
+      oldProvider.destroy();
+
+      // Create new provider
+      copcProvider = new COPCPointCloudProvider({
+        url: COPC_DATA_URL,
+        colorMode: newMode,
+        pointSize: parseFloat(document.getElementById('pointSize').value),
+        maximumMemoryUsage: 512,
+        maximumScreenSpaceError: parseInt(document.getElementById('sse').value),
+        workerUrl: WORKER_URL
+      });
+
+      await copcProvider.initialize();
+      await copcProvider.loadRootNode();
+
+      primitive = copcProvider.getPrimitive();
+      if (primitive) {
+        viewer.scene.primitives.add(primitive);
+      }
+
+      // Show/hide legend based on color mode
+      document.getElementById('legend').style.display =
+        newMode === 'classification' ? 'block' : 'none';
+    });
+
+    document.getElementById('pointSize').addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      document.getElementById('pointSizeValue').textContent = value;
+
+      if (copcProvider) {
+        copcProvider.setPointSize(value);
+      }
+    });
+
+    document.getElementById('sse').addEventListener('input', (e) => {
+      const value = parseInt(e.target.value);
+      document.getElementById('sseValue').textContent = value;
+
+      if (copcProvider) {
+        copcProvider.setMaximumScreenSpaceError(value);
+      }
+    });
+
+    // Drive camera-based LOD/frustum culling every frame, and refresh the HUD.
+    viewer.scene.postRender.addEventListener(() => {
+      if (!copcProvider) return;
+
+      copcProvider.update(viewer.scene.frameState);
+
+      const stats = copcProvider.getStats();
+      document.getElementById('loadedNodes').textContent = stats.loadedNodeCount.toLocaleString();
+      document.getElementById('visiblePoints').textContent = stats.totalPointsLoaded.toLocaleString();
+    });
+
+    // Start loading
+    loadPointCloud();
+  </script>
+</body>
+</html>

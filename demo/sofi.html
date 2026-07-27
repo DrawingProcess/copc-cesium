@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SoFi Stadium LiDAR COPC Visualization</title>
+
+  <!-- Cesium CSS -->
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+
+    /* Cesium's built-in FPS counter (scene.debugShowFramesPerSecond)
+       defaults to top:50px/right:10px, which sits under #controls. */
+    .cesium-performanceDisplay-defaultContainer {
+      top: 10px !important;
+      right: auto !important;
+      left: 10px !important;
+    }
+
+    #controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 15px;
+      border-radius: 5px;
+      color: white;
+      font-family: Arial, sans-serif;
+      z-index: 1000;
+      max-width: 300px;
+    }
+
+    #controls h3 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      border-bottom: 1px solid #666;
+      padding-bottom: 5px;
+    }
+
+    #controls label {
+      display: block;
+      margin: 10px 0 5px 0;
+      font-size: 12px;
+    }
+
+    #controls select,
+    #controls input[type="range"] {
+      width: 100%;
+      padding: 5px;
+      border-radius: 3px;
+      border: 1px solid #666;
+      background: #555;
+      color: white;
+    }
+
+    #controls input[type="range"] {
+      margin-top: 5px;
+    }
+
+    #controls .value-display {
+      display: inline-block;
+      margin-left: 10px;
+      font-weight: bold;
+      color: #4fc3f7;
+    }
+
+    #controls .note {
+      margin-top: 12px;
+      font-size: 11px;
+      color: #aaa;
+      line-height: 1.4;
+    }
+
+    #info {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 10px 15px;
+      border-radius: 5px;
+      color: white;
+      font-family: monospace;
+      font-size: 11px;
+      z-index: 1000;
+    }
+
+    #legend {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 10px;
+      border-radius: 5px;
+      color: white;
+      font-family: Arial, sans-serif;
+      font-size: 11px;
+      z-index: 1000;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    #legend h4 {
+      margin: 0 0 8px 0;
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 4px 0;
+    }
+
+    .legend-color {
+      width: 20px;
+      height: 12px;
+      margin-right: 8px;
+      border: 1px solid #666;
+    }
+
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(42, 42, 42, 0.95);
+      padding: 30px 50px;
+      border-radius: 10px;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      z-index: 2000;
+    }
+
+    #loading.hidden {
+      display: none;
+    }
+
+    .spinner {
+      border: 4px solid #555;
+      border-top: 4px solid #4fc3f7;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="cesiumContainer"></div>
+
+  <div id="loading">
+    <h2>Loading SoFi Stadium LiDAR Point Cloud</h2>
+    <div class="spinner"></div>
+    <p id="loadingStatus">Initializing COPC data...</p>
+    <p id="loadingProgress" style="font-size: 12px; color: #aaa;"></p>
+  </div>
+
+  <div id="controls">
+    <h3>Point Cloud Controls</h3>
+
+    <label>
+      Color Mode:
+      <select id="colorMode">
+        <option value="classification" selected>Classification</option>
+        <option value="rgb">RGB</option>
+        <option value="intensity">Intensity</option>
+        <option value="elevation">Elevation</option>
+      </select>
+    </label>
+
+    <label>
+      Point Size: <span class="value-display" id="pointSizeValue">2</span>
+      <input type="range" id="pointSize" min="1" max="10" value="2" step="0.5">
+    </label>
+
+    <label>
+      Max Screen Space Error: <span class="value-display" id="sseValue">16</span>
+      <input type="range" id="sse" min="4" max="64" value="16" step="4">
+    </label>
+
+    <div class="note">
+      Note: this file is LAS point format 6 (no stored RGB), so the
+      "RGB" color mode will render points black/uncolored - use
+      Classification, Intensity, or Elevation instead.
+    </div>
+  </div>
+
+  <div id="info">
+    <div>File: sofi.copc.laz</div>
+    <div>Source: hobu-lidar public S3 bucket (COPC test data)</div>
+    <div>Total Points: <span id="totalPoints">Loading...</span></div>
+    <div>Visible Points: <span id="visiblePoints">0</span></div>
+    <div>Loaded Nodes: <span id="loadedNodes">0</span></div>
+  </div>
+
+  <div id="legend">
+    <h4>Classification Legend (ASPRS)</h4>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(165, 42, 42)"></div>
+      <span>Ground (2)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(50, 205, 50)"></div>
+      <span>Low Vegetation (3)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(34, 139, 34)"></div>
+      <span>Medium/High Vegetation (4/5)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(255, 140, 0)"></div>
+      <span>Building (6)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(65, 105, 225)"></div>
+      <span>Water (9)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-color" style="background: rgb(192, 192, 192)"></div>
+      <span>Road Surface (11)</span>
+    </div>
+  </div>
+
+  <!-- Cesium JS -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+
+  <!-- COPC-Cesium Library -->
+  <script type="module">
+    import { COPCPointCloudProvider } from '../dist/index.esm.js';
+
+    // A public COPC test file (SoFi Stadium, Inglewood CA, ~364M points)
+    // hosted on hobu's public S3 bucket - same bucket that serves the
+    // canonical Autzen test file used by the copc.io ecosystem. CORS and
+    // Range requests confirmed via curl (Access-Control-Allow-Origin: *,
+    // 206 Partial Content).
+    const COPC_DATA_URL = 'https://hobu-lidar.s3.amazonaws.com/sofi.copc.laz';
+
+    // Vite's blessed `new Worker(new URL(...))` pattern - it statically
+    // detects and bundles this even though the file lives outside the
+    // dev-server root (../src, sibling to demo/).
+    const WORKER_URL = new URL('../src/workers/laz-decoder.worker.ts', import.meta.url);
+
+    // Initialize Cesium viewer
+    const viewer = new Cesium.Viewer('cesiumContainer', {
+      terrain: Cesium.Terrain.fromWorldTerrain(),
+      // Our custom point-cloud Geometry only computes a 3D boundingSphere
+      // (not the Columbus View / 2D projection Cesium normally derives via
+      // its geometry pipeline), so scene3DOnly avoids the 2D/CV code path
+      // that would otherwise crash reading geometry.boundingSphereCV.
+      scene3DOnly: true,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: true,
+      sceneModePicker: false,
+      navigationHelpButton: false,
+      animation: false,
+      timeline: false,
+      fullscreenButton: false,
+      infoBox: false,
+      selectionIndicator: false
+    });
+
+    viewer.scene.globe.depthTestAgainstTerrain = true;
+    viewer.scene.debugShowFramesPerSecond = true;
+
+    let copcProvider = null;
+    let primitive = null;
+
+    // Initialize COPC provider
+    async function loadPointCloud() {
+      const startTime = performance.now();
+
+      function updateStatus(status, progress = '') {
+        document.getElementById('loadingStatus').textContent = status;
+        document.getElementById('loadingProgress').textContent = progress;
+        console.log(`[${((performance.now() - startTime) / 1000).toFixed(2)}s] ${status}`, progress);
+      }
+
+      try {
+        updateStatus('Creating COPC provider...');
+
+        copcProvider = new COPCPointCloudProvider({
+          url: COPC_DATA_URL,
+          colorMode: 'classification',
+          pointSize: 2,
+          maximumMemoryUsage: 512,
+          maximumScreenSpaceError: 16,
+          workerUrl: WORKER_URL
+        });
+
+        updateStatus('Initializing COPC (reading header)...');
+        await copcProvider.initialize();
+
+        updateStatus('COPC initialized, reading metadata...');
+        const metadata = copcProvider.loader.getMetadata();
+        document.getElementById('totalPoints').textContent =
+          `${copcProvider.loader.getRootNode().pointCount.toLocaleString()} (root)`;
+
+        updateStatus('Loading root node point data...');
+        await copcProvider.loadRootNode();
+
+        updateStatus('Creating GPU primitives...');
+        primitive = copcProvider.getPrimitive();
+        if (primitive) {
+          viewer.scene.primitives.add(primitive);
+        }
+
+        updateStatus('Setting up camera...');
+
+        // We don't know this dataset's location ahead of time - fly to
+        // the provider's computed world-space bounding sphere instead of
+        // a hardcoded lon/lat.
+        const boundingSphere = copcProvider.getBoundingSphere();
+        if (boundingSphere) {
+          viewer.camera.flyToBoundingSphere(boundingSphere, {
+            offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(-45), boundingSphere.radius * 3),
+            duration: 2.0
+          });
+        }
+
+        const totalTime = ((performance.now() - startTime) / 1000).toFixed(2);
+        updateStatus(`✓ Loaded successfully in ${totalTime}s!`);
+
+        setTimeout(() => {
+          document.getElementById('loading').classList.add('hidden');
+        }, 1500);
+
+        console.log(`Point cloud loaded successfully in ${totalTime}s`);
+        console.log('Metadata:', metadata);
+
+      } catch (error) {
+        console.error('Error loading point cloud:', error);
+        document.getElementById('loading').innerHTML =
+          `<h2>Error Loading Point Cloud</h2><p>${error.message}</p>`;
+      }
+    }
+
+    // Control handlers
+    document.getElementById('colorMode').addEventListener('change', async (e) => {
+      if (!copcProvider) return;
+
+      const newMode = e.target.value;
+
+      const oldProvider = copcProvider;
+      if (primitive) {
+        viewer.scene.primitives.remove(primitive);
+      }
+      oldProvider.destroy();
+
+      copcProvider = new COPCPointCloudProvider({
+        url: COPC_DATA_URL,
+        colorMode: newMode,
+        pointSize: parseFloat(document.getElementById('pointSize').value),
+        maximumMemoryUsage: 512,
+        maximumScreenSpaceError: parseInt(document.getElementById('sse').value),
+        workerUrl: WORKER_URL
+      });
+
+      await copcProvider.initialize();
+      await copcProvider.loadRootNode();
+
+      primitive = copcProvider.getPrimitive();
+      if (primitive) {
+        viewer.scene.primitives.add(primitive);
+      }
+
+      document.getElementById('legend').style.display =
+        newMode === 'classification' ? 'block' : 'none';
+    });
+
+    document.getElementById('pointSize').addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      document.getElementById('pointSizeValue').textContent = value;
+
+      if (copcProvider) {
+        copcProvider.setPointSize(value);
+      }
+    });
+
+    document.getElementById('sse').addEventListener('input', (e) => {
+      const value = parseInt(e.target.value);
+      document.getElementById('sseValue').textContent = value;
+
+      if (copcProvider) {
+        copcProvider.setMaximumScreenSpaceError(value);
+      }
+    });
+
+    // Drive camera-based LOD/frustum culling every frame, and refresh the HUD.
+    viewer.scene.postRender.addEventListener(() => {
+      if (!copcProvider) return;
+
+      copcProvider.update(viewer.scene.frameState);
+
+      const stats = copcProvider.getStats();
+      document.getElementById('loadedNodes').textContent = stats.loadedNodeCount.toLocaleString();
+      document.getElementById('visiblePoints').textContent = stats.totalPointsLoaded.toLocaleString();
+    });
+
+    loadPointCloud();
+  </script>
+</body>
+</html>

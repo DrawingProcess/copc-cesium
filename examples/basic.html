@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COPC-Cesium Basic Example</title>
+    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+    <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+    <style>
+        html, body, #cesiumContainer {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <div id="cesiumContainer"></div>
+
+    <script type="module">
+        // Build the library first: npm run build (produces ../dist/index.esm.js)
+        import { COPCPointCloudProvider } from '../dist/index.esm.js';
+
+        const viewer = new Cesium.Viewer('cesiumContainer', {
+            terrain: Cesium.Terrain.fromWorldTerrain(),
+            // The point-cloud Geometry only computes a 3D boundingSphere, so
+            // scene3DOnly avoids the 2D/Columbus View code path that would
+            // otherwise crash reading geometry.boundingSphereCV.
+            scene3DOnly: true
+        });
+
+        const copcProvider = new COPCPointCloudProvider({
+            url: 'https://example.com/your-data.copc.laz', // replace with your COPC file URL
+            colorMode: 'rgb',
+            pointSize: 2,
+            maximumMemoryUsage: 512,
+            maximumScreenSpaceError: 16
+        });
+
+        await copcProvider.initialize();
+        await copcProvider.loadRootNode();
+
+        viewer.scene.primitives.add(copcProvider.getPrimitive());
+
+        const boundingSphere = copcProvider.getBoundingSphere();
+        if (boundingSphere) {
+            viewer.camera.flyToBoundingSphere(boundingSphere);
+        }
+
+        // Camera-based LOD/frustum culling is not automatic - drive it every frame.
+        viewer.scene.postRender.addEventListener(() => {
+            copcProvider.update(viewer.scene.frameState);
+        });
+    </script>
+</body>
+</html>

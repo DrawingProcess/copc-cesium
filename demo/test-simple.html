@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple COPC Test</title>
+  <style>
+    body {
+      font-family: monospace;
+      padding: 20px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+    }
+    #log {
+      white-space: pre-wrap;
+      background: #252526;
+      padding: 15px;
+      border-radius: 5px;
+      margin-top: 10px;
+    }
+    .error { color: #f48771; }
+    .success { color: #89d185; }
+    .info { color: #4fc1ff; }
+  </style>
+</head>
+<body>
+  <h1>COPC Loading Test</h1>
+  <button onclick="testLoad()">Start Test</button>
+  <div id="log"></div>
+
+  <!-- dist/index.esm.js imports from 'cesium', which vite.config.ts aliases
+       to demo/cesium-shim.js (reads window.Cesium) so it shares the same
+       Cesium instance as the rest of the demo pages. -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+
+  <script type="module">
+    window.testLoad = async function() {
+      const logEl = document.getElementById('log');
+
+      function log(msg, type = 'info') {
+        const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+        logEl.innerHTML += `<span class="${type}">[${timestamp}] ${msg}</span>\n`;
+        console.log(msg);
+      }
+
+      try {
+        log('=== Starting COPC Load Test ===', 'info');
+
+        // Test 1: Check if dist file exists
+        log('Test 1: Checking dist/index.esm.js...', 'info');
+        try {
+          const { COPCPointCloudProvider } = await import('../dist/index.esm.js');
+          log('✓ Library loaded successfully', 'success');
+
+          // Test 2: Check if COPC file is accessible
+          log('\nTest 2: Checking COPC file accessibility...', 'info');
+          const fileUrl = 'https://s3.amazonaws.com/hobu-lidar/autzen-classified.copc.laz';
+
+          const headStart = performance.now();
+          const headResponse = await fetch(fileUrl, { method: 'HEAD' });
+          const headTime = (performance.now() - headStart).toFixed(2);
+
+          if (headResponse.ok) {
+            const size = headResponse.headers.get('Content-Length');
+            const sizeInMB = (parseInt(size) / 1024 / 1024).toFixed(2);
+            log(`✓ File accessible: ${sizeInMB} MB (HEAD request: ${headTime}ms)`, 'success');
+            log(`  Accept-Ranges: ${headResponse.headers.get('Accept-Ranges')}`, 'info');
+          } else {
+            log(`✗ File not accessible: ${headResponse.status}`, 'error');
+            return;
+          }
+
+          // Test 3: Initialize COPC provider
+          log('\nTest 3: Initializing COPC provider...', 'info');
+          const initStart = performance.now();
+
+          const provider = new COPCPointCloudProvider({
+            url: fileUrl,
+            colorMode: 'classification',
+            pointSize: 2
+          });
+
+          log('✓ Provider created', 'success');
+
+          // Test 4: Initialize (this reads COPC header)
+          log('\nTest 4: Reading COPC header and metadata...', 'info');
+          await provider.initialize();
+          const initTime = (performance.now() - initStart).toFixed(2);
+          log(`✓ Initialized in ${initTime}ms`, 'success');
+
+          // Test 5: Load root node
+          log('\nTest 5: Loading root node data...', 'info');
+          const loadStart = performance.now();
+          await provider.loadRootNode();
+          const loadTime = (performance.now() - loadStart).toFixed(2);
+          log(`✓ Root node loaded in ${loadTime}ms`, 'success');
+
+          const totalTime = (performance.now() - headStart).toFixed(2);
+          log(`\n=== Total time: ${totalTime}ms ===`, 'success');
+
+        } catch (importError) {
+          log(`✗ Failed to load library: ${importError.message}`, 'error');
+          log(importError.stack, 'error');
+        }
+
+      } catch (error) {
+        log(`\n✗ Test failed: ${error.message}`, 'error');
+        log(error.stack, 'error');
+      }
+    };
+
+    // Auto-start test
+    window.addEventListener('load', () => {
+      setTimeout(() => window.testLoad(), 100);
+    });
+  </script>
+</body>
+</html>
