@@ -36,21 +36,20 @@
     }
 
     .grid {
-      max-width: 900px;
+      max-width: 760px;
       margin: 0 auto;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
     }
 
     a.card {
       display: flex;
-      align-items: center;
-      gap: 14px;
+      flex-direction: column;
       background: rgba(42, 42, 42, 0.9);
       border: 1px solid #444;
       border-radius: 8px;
-      padding: 14px;
+      overflow: hidden;
       text-decoration: none;
       color: inherit;
       transition: border-color 0.15s, transform 0.15s;
@@ -62,17 +61,16 @@
     }
 
     a.card img.thumb {
-      width: 96px;
-      height: 72px;
+      width: 100%;
+      aspect-ratio: 16 / 9;
       object-fit: cover;
-      border-radius: 5px;
-      border: 1px solid #555;
-      flex-shrink: 0;
+      border-bottom: 1px solid #444;
       background: #111;
     }
 
     a.card .card-body {
       min-width: 0;
+      padding: 16px;
     }
 
     a.card h2 {

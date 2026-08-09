@@ -2,6 +2,10 @@
 
 A TypeScript library for streaming Cloud Optimized Point Cloud (COPC) files directly into CesiumJS without pre-tiling.
 
+## Demo Video
+
+[![COPC-Cesium Demo](https://img.youtube.com/vi/PvykJc7Oyec/maxresdefault.jpg)](https://youtu.be/PvykJc7Oyec)
+
 ## Features
 
 - ✅ Direct COPC file streaming without 3D Tiles conversion
