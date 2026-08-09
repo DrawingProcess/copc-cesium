@@ -1,115 +1,147 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COPC-Cesium Demo</title>
-    <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
-    <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
-    <style>
-        html, body, #cesiumContainer {
-            width: 100%;
-            height: 100%;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-        }
-        #controls {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            background: rgba(42, 42, 42, 0.8);
-            padding: 10px;
-            color: white;
-            border-radius: 5px;
-            z-index: 1000;
-        }
-        button {
-            margin: 5px 0;
-            padding: 8px 12px;
-            background: #4CAF50;
-            color: white;
-            border: none;
-            border-radius: 3px;
-            cursor: pointer;
-        }
-        button:hover {
-            background: #45a049;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>COPC-Cesium Demos</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 40px 20px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      max-width: 900px;
+      margin: 0 auto 32px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      color: white;
+      font-size: 28px;
+    }
+
+    header p {
+      margin: 0;
+      color: #aaa;
+      font-size: 14px;
+    }
+
+    .grid {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    a.card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(42, 42, 42, 0.9);
+      border: 1px solid #444;
+      border-radius: 8px;
+      padding: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+
+    a.card:hover {
+      border-color: #4fc3f7;
+      transform: translateY(-2px);
+    }
+
+    a.card img.thumb {
+      width: 96px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 5px;
+      border: 1px solid #555;
+      flex-shrink: 0;
+      background: #111;
+    }
+
+    a.card .card-body {
+      min-width: 0;
+    }
+
+    a.card h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      color: #4fc3f7;
+    }
+
+    a.card p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #bbb;
+    }
+
+    footer {
+      max-width: 900px;
+      margin: 32px auto 0;
+      font-size: 12px;
+      color: #777;
+    }
+
+    footer a {
+      color: #777;
+    }
+  </style>
 </head>
 <body>
-    <div id="cesiumContainer"></div>
-    <div id="controls">
-        <h3>COPC-Cesium Demo</h3>
-        <div>
-            <label>COPC URL:</label><br>
-            <input type="text" id="copcUrl" style="width: 300px"
-                   placeholder="https://example.com/data.copc.laz">
-        </div>
-        <div>
-            <label>Color Mode:</label><br>
-            <select id="colorMode">
-                <option value="rgb">RGB</option>
-                <option value="intensity">Intensity</option>
-                <option value="classification">Classification</option>
-                <option value="elevation">Elevation</option>
-            </select>
-        </div>
-        <button id="loadButton">Load COPC</button>
-        <div id="status" style="margin-top: 10px; font-size: 12px;"></div>
-    </div>
+  <header>
+    <h1>COPC-Cesium Demos</h1>
+    <p>COPC Point Cloud Provider for CesiumJS - pick a demo below.</p>
+  </header>
 
-    <script type="module">
-        // This demo will be completed in Phase 9
-        // For now, it shows the basic structure
+  <div class="grid">
+    <a class="card" href="autzen.html">
+      <img class="thumb" src="thumbnails/autzen.jpg" alt="Autzen Stadium point cloud preview">
+      <div class="card-body">
+        <h2>Autzen Stadium</h2>
+        <p>Classified LiDAR scan of a football stadium - the canonical COPC test dataset used across the copc.io ecosystem.</p>
+      </div>
+    </a>
 
-        Cesium.Ion.defaultAccessToken = 'YOUR_CESIUM_ION_TOKEN';
+    <a class="card" href="sofi.html">
+      <img class="thumb" src="thumbnails/sofi.jpg" alt="SoFi Stadium point cloud preview">
+      <div class="card-body">
+        <h2>SoFi Stadium</h2>
+        <p>~364M-point LiDAR scan of SoFi Stadium and the surrounding area, streamed with camera-driven LOD.</p>
+      </div>
+    </a>
 
-        const viewer = new Cesium.Viewer('cesiumContainer', {
-            terrainProvider: Cesium.createWorldTerrain()
-        });
+    <a class="card" href="canelevation.html">
+      <img class="thumb" src="thumbnails/canelevation.jpg" alt="CanElevation Prince Edward Island point cloud preview">
+      <div class="card-body">
+        <h2>CanElevation (PEI)</h2>
+        <p>Real-world coastal LiDAR from Prince Edward Island, Canada - AWS Open Data.</p>
+      </div>
+    </a>
 
-        const statusEl = document.getElementById('status');
-        const loadButton = document.getElementById('loadButton');
-        const urlInput = document.getElementById('copcUrl');
-        const colorModeSelect = document.getElementById('colorMode');
+    <a class="card" href="with-3d-tiles.html">
+      <img class="thumb" src="thumbnails/with-3d-tiles.jpg" alt="COPC point cloud and 3D Tiles buildings preview">
+      <div class="card-body">
+        <h2>COPC + 3D Tiles</h2>
+        <p>A COPC point cloud and a native Cesium3DTileset coexisting in the same scene.</p>
+      </div>
+    </a>
+  </div>
 
-        loadButton.addEventListener('click', async () => {
-            const url = urlInput.value.trim();
-            if (!url) {
-                statusEl.textContent = 'Please enter a COPC URL';
-                return;
-            }
-
-            statusEl.textContent = 'Loading COPC file...';
-            loadButton.disabled = true;
-
-            try {
-                // Import and use COPCPointCloudProvider
-                // const { COPCPointCloudProvider } = await import('../dist/index.js');
-
-                // const provider = new COPCPointCloudProvider({
-                //     url: url,
-                //     colorMode: colorModeSelect.value
-                // });
-
-                // await provider.initialize();
-                // await provider.loadRootNode();
-
-                // const collection = provider.getPrimitiveCollection();
-                // if (collection) {
-                //     viewer.scene.primitives.add(collection);
-                // }
-
-                statusEl.textContent = 'COPC loaded successfully!';
-            } catch (error) {
-                statusEl.textContent = `Error: ${error.message}`;
-                console.error(error);
-            } finally {
-                loadButton.disabled = false;
-            }
-        });
-    </script>
+  <footer>
+    Debug tool: <a href="test-simple.html">test-simple.html</a> (console-only COPC load test, no viewer)
+  </footer>
 </body>
 </html>

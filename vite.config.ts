@@ -22,10 +22,15 @@ function serveLazPerfWasm(): Plugin {
 export default defineConfig({
   root: './demo',
   publicDir: '../public',
+  // Exposes CESIUM_API_KEY (set in the repo root .env, no VITE_ prefix) to
+  // demo pages as import.meta.env.CESIUM_API_KEY, alongside Vite's default
+  // VITE_-prefixed vars.
+  envDir: '..',
+  envPrefix: ['VITE_', 'CESIUM_'],
   plugins: [serveLazPerfWasm()],
   server: {
     port: 5173,
-    open: '/autzen.html',
+    open: '/index.html',
     headers: {
       // Enable HTTP Range Request support for COPC streaming
       'Accept-Ranges': 'bytes'

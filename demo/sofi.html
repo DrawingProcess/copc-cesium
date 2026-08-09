@@ -25,6 +25,20 @@
       left: 10px !important;
     }
 
+    #cameraInfo {
+      position: absolute;
+      top: 60px;
+      left: 10px;
+      background: rgba(42, 42, 42, 0.9);
+      padding: 8px 12px;
+      border-radius: 5px;
+      color: white;
+      font-family: monospace;
+      font-size: 11px;
+      z-index: 1000;
+      line-height: 1.5;
+    }
+
     #controls {
       position: absolute;
       top: 10px;
@@ -162,6 +176,14 @@
 <body>
   <div id="cesiumContainer"></div>
 
+  <div id="cameraInfo">
+    <div>Lon/Lat: <span id="camLonLat">-</span></div>
+    <div>Height: <span id="camHeight">-</span> m</div>
+    <div>Heading/Pitch/Roll: <span id="camHpr">-</span></div>
+    <div>Zoom Level: <span id="zoomLevel">-</span></div>
+    <div>Resolution: <span id="resolution">-</span></div>
+  </div>
+
   <div id="loading">
     <h2>Loading SoFi Stadium LiDAR Point Cloud</h2>
     <div class="spinner"></div>
@@ -253,6 +275,11 @@
     // detects and bundles this even though the file lives outside the
     // dev-server root (../src, sibling to demo/).
     const WORKER_URL = new URL('../src/workers/laz-decoder.worker.ts', import.meta.url);
+
+    // From the repo root .env (CESIUM_API_KEY) - enables World Terrain and
+    // Bing imagery, which the CDN Cesium.js build's own default token can't
+    // fetch (401, expired).
+    Cesium.Ion.defaultAccessToken = import.meta.env.CESIUM_API_KEY;
 
     // Initialize Cesium viewer
     const viewer = new Cesium.Viewer('cesiumContainer', {
@@ -402,6 +429,8 @@
 
     // Drive camera-based LOD/frustum culling every frame, and refresh the HUD.
     viewer.scene.postRender.addEventListener(() => {
+      updateCameraInfo();
+
       if (!copcProvider) return;
 
       copcProvider.update(viewer.scene.frameState);
@@ -410,6 +439,47 @@
       document.getElementById('loadedNodes').textContent = stats.loadedNodeCount.toLocaleString();
       document.getElementById('visiblePoints').textContent = stats.totalPointsLoaded.toLocaleString();
     });
+
+    // Web Mercator ground resolution at zoom 0, equator, 256px tiles - the
+    // same constant behind Google/Bing/OSM "zoom level" scales.
+    const WEB_MERCATOR_ZOOM0_RESOLUTION = 156543.03392804097;
+
+    // Approximates the Google Maps-style integer zoom level a top-down 2D
+    // map would need to match the ground resolution currently visible from
+    // this 3D camera. It's a reference approximation, not a value Cesium
+    // itself tracks: accurate near-nadir, looser at oblique pitch angles,
+    // and uses height above the ellipsoid rather than above terrain.
+    function estimateZoomLevel(camera, canvas, cartographic) {
+      const frustum = camera.frustum;
+      if (!(frustum instanceof Cesium.PerspectiveFrustum)) return null;
+
+      const metersPerPixel = (2 * cartographic.height * Math.tan(frustum.fovy / 2)) / canvas.clientHeight;
+      if (metersPerPixel <= 0) return null;
+
+      const groundResolutionAtZoom0 = WEB_MERCATOR_ZOOM0_RESOLUTION * Math.cos(cartographic.latitude);
+      const zoom = Math.log2(groundResolutionAtZoom0 / metersPerPixel);
+      return Math.max(0, Math.min(20, Math.round(zoom)));
+    }
+
+    function updateCameraInfo() {
+      const cartographic = viewer.camera.positionCartographic;
+      const lon = Cesium.Math.toDegrees(cartographic.longitude).toFixed(6);
+      const lat = Cesium.Math.toDegrees(cartographic.latitude).toFixed(6);
+
+      document.getElementById('camLonLat').textContent = `${lon}, ${lat}`;
+      document.getElementById('camHeight').textContent = cartographic.height.toFixed(1);
+
+      const heading = Cesium.Math.toDegrees(viewer.camera.heading).toFixed(1);
+      const pitch = Cesium.Math.toDegrees(viewer.camera.pitch).toFixed(1);
+      const roll = Cesium.Math.toDegrees(viewer.camera.roll).toFixed(1);
+      document.getElementById('camHpr').textContent = `${heading}°, ${pitch}°, ${roll}°`;
+
+      const canvas = viewer.scene.canvas;
+      const zoom = estimateZoomLevel(viewer.camera, canvas, cartographic);
+      document.getElementById('zoomLevel').textContent = zoom === null ? 'n/a' : zoom;
+
+      document.getElementById('resolution').textContent = `${canvas.width} x ${canvas.height}`;
+    }
 
     loadPointCloud();
   </script>
