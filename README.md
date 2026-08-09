@@ -38,7 +38,7 @@ npm run build
 # Start the demo dev server
 npm run dev
 
-# Opens http://localhost:5173/autzen.html
+# Opens http://localhost:5173/index.html - pick a demo from there
 ```
 
 ### Usage
